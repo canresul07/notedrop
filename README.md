@@ -6,8 +6,9 @@ notes (PDF, images, any file up to 10 MB), download them later and share a
 the API, database, object storage and serverless processing run on **AWS**; users sign
 in with **Microsoft Entra ID**.
 
-- Live app: `https://storage.googleapis.com/notedrop-web-<project-id>/index.html` *(fill in)*
-- Demo video (max 10 min): `<YouTube unlisted / Google Drive link>` *(fill in)*
+- Live app: https://storage.googleapis.com/notedrop-web-notedrop-1206-21534/index.html
+  (taken down with `terraform destroy` after grading)
+- Demo video: https://drive.google.com/file/d/1xc1kffZqW6OkF_SsWI5SC8IyW_mD2OUb/view
 
 ## Architecture
 
@@ -127,7 +128,14 @@ used from the `main` branch. Pull requests use read-only identities.
 
 No NAT gateways, VMs, Kubernetes or provisioned databases. Everything scales to zero.
 
-Actual cost screenshots: *(add after the demo)*
+**Actual cost (1-7 December 2026, build + demo):**
+
+| Account | Source | Actual cost |
+|---|---|---|
+| AWS | Cost Explorer, grouped by service | **$0.00** (everything stayed in the free tier) |
+| Google Cloud | Billing > Reports, project `notedrop-1206-21534` | **~0 TRY** (free tier; covered by the trial credit) |
+
+Budget alerts stayed silent on both accounts (AWS `aylik-limit` $5, Google Cloud `notedrop-budget` 200 TRY).
 
 ## Team and contributions
 
