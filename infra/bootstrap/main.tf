@@ -5,9 +5,12 @@ data "aws_caller_identity" "current" {}
 data "azuread_client_config" "current" {}
 
 locals {
-  repo         = "${var.github_owner}/${var.github_repo}"
-  sub_main     = "repo:${local.repo}:ref:refs/heads/main"
-  sub_pr       = "repo:${local.repo}:pull_request"
+  repo = "${var.github_owner}/${var.github_repo}"
+  # GitHub yeni repolarda "sub" claim'ini sabit ID'li bicimde gonderiyor:
+  # repo:<owner>@<owner_id>/<repo>@<repo_id>:... Iki bicim de kabul edilir.
+  sub_prefixes = compact(["repo:${local.repo}", var.github_sub_prefix])
+  sub_main     = [for p in local.sub_prefixes : "${p}:ref:refs/heads/main"]
+  sub_pr       = [for p in local.sub_prefixes : "${p}:pull_request"]
   state_bucket = "notedrop-tfstate-${data.aws_caller_identity.current.account_id}"
   # gcp stack'teki bucket ile ayni formul: adres onceden bilindigi icin
   # Entra redirect URI tek seferde dogru kaydedilir.
@@ -69,7 +72,7 @@ data "aws_iam_policy_document" "trust_plan" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = [local.sub_pr, local.sub_main]
+      values   = concat(local.sub_pr, local.sub_main)
     }
   }
 }
@@ -90,7 +93,7 @@ data "aws_iam_policy_document" "trust_apply" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = [local.sub_main]
+      values   = local.sub_main
     }
   }
 }

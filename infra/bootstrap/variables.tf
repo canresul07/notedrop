@@ -29,3 +29,9 @@ variable "extra_redirect_uris" {
   default     = []
   description = "Entra SPA redirect URI listesine eklenecek ek adresler (opsiyonel)"
 }
+
+variable "github_sub_prefix" {
+  type        = string
+  default     = ""
+  description = "GitHub OIDC sub on eki (immutable bicim), ornek: repo:owner@123/repo@456. Bos = sadece eski bicim."
+}

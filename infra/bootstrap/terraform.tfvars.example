@@ -3,3 +3,7 @@
 gcp_project_id = "notedrop-123456"
 github_owner   = "canresul07"
 github_repo    = "notedrop"
+
+# GitHub'in OIDC "sub" on eki. Repo olusunca su komutla ogrenilir:
+# gh api repos/<owner>/<repo>/actions/oidc/customization/sub  (sub_claim_prefix)
+# github_sub_prefix = "repo:owner@123/notedrop@456"
