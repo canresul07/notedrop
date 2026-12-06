@@ -288,7 +288,7 @@ resource "aws_apigatewayv2_stage" "default" {
 
   # Kotuye kullanima karsi limit (maliyet korumasi).
   default_route_settings {
-    throttling_burst_limit = 20
+    throttling_burst_limit = 30
     throttling_rate_limit  = 10
   }
 }
