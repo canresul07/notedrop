@@ -1,0 +1,12 @@
+# Ilk apply bittikten sonra bu dosyayi "backend.tf" olarak kopyala,
+# bucket adini "terraform output TF_STATE_BUCKET" ile degistir ve
+# "terraform init -migrate-state" calistir.
+terraform {
+  backend "s3" {
+    bucket       = "notedrop-tfstate-123456789012"
+    key          = "bootstrap/terraform.tfstate"
+    region       = "eu-central-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

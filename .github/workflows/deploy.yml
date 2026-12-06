@@ -1,0 +1,105 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: 1.17.3
+  AWS_REGION: eu-central-1
+  TF_VAR_gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
+  TF_VAR_aws_account_id: ${{ vars.AWS_ACCOUNT_ID }}
+  TF_VAR_entra_tenant_id: ${{ vars.ENTRA_TENANT_ID }}
+  TF_VAR_entra_client_id: ${{ vars.ENTRA_CLIENT_ID }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: AWS login (OIDC, apply role - only main)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Google Cloud login (OIDC, apply account - only main)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_APPLY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      # 1) Google Cloud: site bucket'i, Secret Manager, AWS->Google federasyonu
+      - name: Terraform apply (Google Cloud)
+        id: gcp
+        working-directory: infra/gcp
+        run: |
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          terraform apply -input=false -auto-approve
+          echo "web_bucket=$(terraform output -raw web_bucket)" >> "$GITHUB_OUTPUT"
+          echo "web_url=$(terraform output -raw web_url)" >> "$GITHUB_OUTPUT"
+          echo "wif_audience=$(terraform output -raw wif_audience)" >> "$GITHUB_OUTPUT"
+          echo "secret_name=$(terraform output -raw share_secret_name)" >> "$GITHUB_OUTPUT"
+
+      # 2) AWS: API Gateway + Lambda + DynamoDB + S3
+      - name: Build API Lambda package
+        run: |
+          mkdir -p build/api
+          pip install -r backend/api/requirements.txt -t build/api --quiet \
+            --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 --only-binary=:all:
+          cp backend/api/*.py build/api/
+
+      - name: Terraform apply (AWS)
+        id: aws
+        working-directory: infra/aws
+        env:
+          TF_VAR_gcp_wif_audience: ${{ steps.gcp.outputs.wif_audience }}
+          TF_VAR_gcp_secret_name: ${{ steps.gcp.outputs.secret_name }}
+        run: |
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          terraform apply -input=false -auto-approve
+          echo "api_url=$(terraform output -raw api_url)" >> "$GITHUB_OUTPUT"
+
+      # 3) Frontend ayar dosyasi (bunlarin hicbiri gizli degil; hepsi tarayicida gorunur)
+      - name: Generate frontend/config.js
+        run: |
+          cat > frontend/config.js <<CFG
+          window.NOTEDROP_CONFIG = {
+            apiUrl: "${{ steps.aws.outputs.api_url }}",
+            clientId: "${{ vars.ENTRA_CLIENT_ID }}",
+            tenantId: "${{ vars.ENTRA_TENANT_ID }}",
+            gaMeasurementId: "${{ vars.GA_MEASUREMENT_ID }}"
+          };
+          CFG
+          cat frontend/config.js
+
+      # 4) Frontend'i Google Cloud Storage'a yukle (OIDC ile, anahtar yok)
+      - name: Upload frontend to Cloud Storage
+        run: |
+          gcloud storage rsync frontend "gs://${{ steps.gcp.outputs.web_bucket }}" --recursive --delete-unmatched-destination-objects
+          gcloud storage objects update "gs://${{ steps.gcp.outputs.web_bucket }}/**" --cache-control="no-cache"
+
+      - name: Summary
+        run: |
+          echo "### Deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Frontend: ${{ steps.gcp.outputs.web_url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- API: ${{ steps.aws.outputs.api_url }}" >> "$GITHUB_STEP_SUMMARY"

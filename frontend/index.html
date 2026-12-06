@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NoteDrop - share your course notes</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- config.js deploy sirasinda GitHub Actions tarafindan Terraform ciktilarindan uretilir -->
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.30.0/lib/msal-browser.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>NoteDrop</h1>
+    <div id="user-area">
+      <span id="user-name"></span>
+      <button id="login-btn">Sign in with Microsoft</button>
+      <button id="logout-btn" class="secondary" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="welcome">
+      <h2>Upload and keep your course notes</h2>
+      <p>Sign in with your Microsoft (Entra ID) account to upload PDF or image notes.
+         Files are stored in a private bucket and processed by a serverless function.</p>
+    </section>
+
+    <section id="app" hidden>
+      <form id="upload-form" class="card">
+        <h2>New note</h2>
+        <label>Title <input id="title" type="text" maxlength="100" required placeholder="e.g. Week 5 - Serverless"></label>
+        <label>File (max 10 MB) <input id="file" type="file" required></label>
+        <button type="submit" id="upload-btn">Upload</button>
+        <p id="upload-status" class="muted"></p>
+      </form>
+
+      <section class="card">
+        <div class="row">
+          <h2>My notes</h2>
+          <button id="refresh-btn" class="secondary">Refresh</button>
+        </div>
+        <table>
+          <thead><tr><th>Title</th><th>File</th><th>Size</th><th>Status</th><th></th></tr></thead>
+          <tbody id="notes-body"><tr><td colspan="5" class="muted">No notes yet.</td></tr></tbody>
+        </table>
+      </section>
+    </section>
+  </main>
+
+  <footer class="muted">NoteDrop - Google Cloud (Cloud Storage hosting, Secret Manager) + AWS (API Gateway, Lambda, DynamoDB, S3) + Microsoft Entra ID sign-in</footer>
+  <script src="app.js"></script>
+</body>
+</html>

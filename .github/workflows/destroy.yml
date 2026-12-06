@@ -1,0 +1,54 @@
+name: Destroy (after the demo video)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DESTROY to delete all app resources'
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  TF_VERSION: 1.17.3
+  AWS_REGION: eu-central-1
+  TF_VAR_gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
+  TF_VAR_aws_account_id: ${{ vars.AWS_ACCOUNT_ID }}
+  TF_VAR_entra_tenant_id: ${{ vars.ENTRA_TENANT_ID }}
+  TF_VAR_entra_client_id: ${{ vars.ENTRA_CLIENT_ID }}
+  TF_VAR_gcp_wif_audience: destroy
+  TF_VAR_gcp_secret_name: destroy
+
+jobs:
+  destroy:
+    if: github.event.inputs.confirm == 'DESTROY' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_APPLY_SA }}
+
+      - name: Terraform destroy (AWS)
+        working-directory: infra/aws
+        run: |
+          mkdir -p ../../build/api && cp ../../backend/api/*.py ../../build/api/
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          terraform destroy -input=false -auto-approve
+
+      - name: Terraform destroy (Google Cloud)
+        working-directory: infra/gcp
+        run: |
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          terraform destroy -input=false -auto-approve

@@ -1,0 +1,19 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #f4f6fb; color: #1d2433; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 16px 32px; background: #1f3a68; color: #fff; }
+header h1 { margin: 0; font-size: 24px; }
+#user-area { display: flex; gap: 12px; align-items: center; }
+main { max-width: 900px; margin: 32px auto; padding: 0 16px; }
+.card { background: #fff; border-radius: 10px; padding: 20px 24px; margin-bottom: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.row { display: flex; justify-content: space-between; align-items: center; }
+label { display: block; margin: 12px 0; font-weight: 600; }
+input[type=text], input[type=file] { display: block; width: 100%; margin-top: 6px; padding: 8px; border: 1px solid #c8cfdc; border-radius: 6px; font-weight: 400; }
+button { background: #2b6cb0; color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 14px; }
+button.secondary { background: #e2e8f0; color: #1d2433; }
+button:disabled { opacity: .6; cursor: wait; }
+table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5e9f0; font-size: 14px; }
+.muted { color: #6b7385; }
+.badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+.badge.ready { background: #c6f6d5; } .badge.uploading { background: #fefcbf; } .badge.rejected { background: #fed7d7; }
+footer { text-align: center; padding: 24px; font-size: 12px; }

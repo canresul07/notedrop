@@ -1,0 +1,114 @@
+name: PR checks and plan
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  id-token: write       # OIDC token (AWS + Google girisi icin, sifre yok)
+  contents: read
+  pull-requests: write  # plan ciktisini PR'a yorum olarak yazmak icin
+
+env:
+  TF_VERSION: 1.17.3
+  AWS_REGION: eu-central-1
+
+jobs:
+  checks:
+    name: Code checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python syntax check
+        run: python -m py_compile backend/api/*.py backend/processor/*.py
+      - name: JavaScript syntax check
+        run: node --check frontend/app.js
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - name: Terraform format check
+        run: terraform fmt -check -recursive infra
+
+  plan:
+    name: Terraform plan (${{ matrix.stack }})
+    needs: checks
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [aws, gcp]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: AWS login (OIDC, read-only plan role)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Google Cloud login (OIDC, read-only plan account)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAN_SA }}
+
+      - name: Build API Lambda package
+        if: matrix.stack == 'aws'
+        run: |
+          mkdir -p build/api
+          pip install -r backend/api/requirements.txt -t build/api --quiet \
+            --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 --only-binary=:all:
+          cp backend/api/*.py build/api/
+
+      - name: Terraform init
+        working-directory: infra/${{ matrix.stack }}
+        run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+
+      - name: Terraform validate
+        working-directory: infra/${{ matrix.stack }}
+        run: terraform validate
+
+      - name: Terraform plan
+        working-directory: infra/${{ matrix.stack }}
+        env:
+          TF_VAR_gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
+          TF_VAR_aws_account_id: ${{ vars.AWS_ACCOUNT_ID }}
+          TF_VAR_entra_tenant_id: ${{ vars.ENTRA_TENANT_ID }}
+          TF_VAR_entra_client_id: ${{ vars.ENTRA_CLIENT_ID }}
+        run: |
+          if [ "${{ matrix.stack }}" = "aws" ]; then
+            # AWS stack, Google stack'in ciktilarini kullanir (secret adi, federasyon adresi).
+            pushd ../gcp >/dev/null
+            terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" >/dev/null
+            export TF_VAR_gcp_wif_audience="$(terraform output -raw wif_audience 2>/dev/null || echo pending)"
+            export TF_VAR_gcp_secret_name="$(terraform output -raw share_secret_name 2>/dev/null || echo pending)"
+            popd >/dev/null
+          fi
+          terraform plan -input=false -no-color -lock=false | tee plan.txt
+
+      - name: Post plan as PR comment
+        working-directory: infra/${{ matrix.stack }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### Terraform plan: \`${{ matrix.stack }}\`"
+            echo '<details><summary>Show plan</summary>'
+            echo
+            echo '```'
+            tail -c 60000 plan.txt
+            echo '```'
+            echo '</details>'
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment ${{ github.event.pull_request.number }} --body-file comment.md

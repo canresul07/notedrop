@@ -1,0 +1,28 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+plan.txt
+crash.log
+terraform.tfvars
+*.auto.tfvars
+infra/bootstrap/backend.tf
+infra/aws/build/
+# Provider kilit dosyalari yerel (Windows) init ile uretildi; CI kendi platformu icin uretir.
+.terraform.lock.hcl
+
+# Secrets - asla commit'leme
+.env
+*.pem
+*.key
+
+# Python / editor
+__pycache__/
+*.pyc
+.vscode/
+.DS_Store
+
+# Lambda paket ciktisi (CI uretir)
+build/

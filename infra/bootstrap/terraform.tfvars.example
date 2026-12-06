@@ -1,0 +1,5 @@
+# Bu dosyayi "terraform.tfvars" adiyla kopyala ve doldur.
+# terraform.tfvars .gitignore'da: repoya gitmez.
+gcp_project_id = "notedrop-123456"
+github_owner   = "canresul07"
+github_repo    = "notedrop"
